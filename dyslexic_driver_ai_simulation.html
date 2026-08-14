@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Driving Support Simulation — Dyslexic Learners</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.10.0/dist/tabler-icons.min.css">
+  <style>
+    /* ─── Design tokens ──────────────────────────────── */
+    :root {
+      --bg-page: #f0f4f8;
+      --bg-card: #ffffff;
+      --bg-secondary: #f7f9fc;
+      --border: #e2e8f0;
+      --border-subtle: #edf2f7;
+      --text-primary: #1a202c;
+      --text-secondary: #4a5568;
+      --text-muted: #718096;
+      --accent: #3266ad;
+      --accent-hover: #2557a0;
+      --accent-light: #ebf4ff;
+      --danger: #e53e3e;
+      --danger-light: #fff5f5;
+      --warning: #d69e2e;
+      --success: #38a169;
+      --radius-sm: 6px;
+      --radius: 10px;
+      --radius-lg: 14px;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+      --shadow: 0 4px 6px rgba(0,0,0,0.05), 0 2px 4px rgba(0,0,0,0.06);
+      --shadow-lg: 0 10px 25px rgba(0,0,0,0.08), 0 4px 10px rgba(0,0,0,0.05);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-page: #0f1117;
+        --bg-card: #1a1d23;
+        --bg-secondary: #14171e;
+        --border: #2d3748;
+        --border-subtle: #252b37;
+        --text-primary: #f7fafc;
+        --text-secondary: #a0aec0;
+        --text-muted: #718096;
+        --accent-light: #1a2540;
+        --danger-light: #2d1515;
+        --shadow-sm: 0 1px 3px rgba(0,0,0,0.3);
+        --shadow: 0 4px 6px rgba(0,0,0,0.3);
+        --shadow-lg: 0 10px 25px rgba(0,0,0,0.4);
+      }
+    }
+
+    /* ─── Reset ──────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.5;
+      font-size: 14px;
+      min-height: 100vh;
+    }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+
+    /* ─── Header ─────────────────────────────────────── */
+    .app-header {
+      background: linear-gradient(135deg, #1c3568 0%, #2a5499 55%, #3266ad 100%);
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      height: 60px;
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      box-shadow: 0 2px 16px rgba(0,0,0,0.28);
+      gap: 12px;
+    }
+    .header-logo {
+      width: 36px; height: 36px;
+      background: rgba(255,255,255,0.14);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      border: 1px solid rgba(255,255,255,0.18);
+    }
+    .header-logo i { font-size: 20px; color: #fff; }
+    .header-info { flex: 1; min-width: 0; }
+    .header-title {
+      font-size: 14px; font-weight: 600; color: #fff;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .header-sub {
+      font-size: 11px; color: rgba(255,255,255,0.6);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+    .header-pill {
+      display: flex; align-items: center; gap: 6px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 20px;
+      padding: 5px 14px;
+      font-size: 12px; font-weight: 500; color: rgba(255,255,255,0.8);
+      flex-shrink: 0; white-space: nowrap;
+    }
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: rgba(255,255,255,0.3);
+      transition: background 0.3s;
+    }
+    .status-dot.active { background: #68d391; box-shadow: 0 0 6px rgba(104,211,145,0.5); }
+    @media (max-width: 500px) { .header-sub { display: none; } .header-pill { display: none; } }
+    @media (min-width: 768px) { .app-header { padding: 0 28px; } }
+
+    /* ─── Page shell ─────────────────────────────────── */
+    .app-main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 14px 48px;
+    }
+    @media (min-width: 640px)  { .app-main { padding: 22px 20px 48px; } }
+    @media (min-width: 1024px) { .app-main { padding: 28px 32px 56px; } }
+
+    /* ─── Controls bar ───────────────────────────────── */
+    .controls-bar {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-sm);
+    }
+    .controls-label {
+      font-size: 11px; font-weight: 600; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.06em;
+    }
+    .controls-right { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .form-select {
+      font-family: inherit; font-size: 13px;
+      padding: 7px 28px 7px 10px;
+      height: 36px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-secondary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23718096' stroke-width='2.5'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") no-repeat right 8px center;
+      color: var(--text-primary);
+      appearance: none; cursor: pointer;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .form-select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(50,102,173,0.14); }
+
+    .btn {
+      font-family: inherit; font-size: 13px; font-weight: 500;
+      padding: 7px 16px; height: 36px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-secondary); color: var(--text-primary);
+      cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+      transition: all 0.15s; white-space: nowrap; flex-shrink: 0;
+    }
+    .btn:hover { background: var(--border-subtle); border-color: var(--text-muted); }
+    .btn-primary { background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important; box-shadow: 0 2px 6px rgba(50,102,173,0.32) !important; }
+    .btn-primary:hover { background: var(--accent-hover) !important; }
+    .btn-danger { background: var(--danger) !important; border-color: var(--danger) !important; color: #fff !important; box-shadow: 0 2px 6px rgba(229,62,62,0.32) !important; }
+    .btn-danger:hover { background: #c53030 !important; }
+
+    /* ─── AI toggle button ───────────────────────────── */
+    .btn-ai-on {
+      background: #0d7a4e !important; border-color: #0d7a4e !important;
+      color: #fff !important; box-shadow: 0 2px 6px rgba(13,122,78,0.32) !important;
+    }
+    .btn-ai-on:hover { background: #0a6040 !important; }
+    .btn-ai-off {
+      background: var(--bg-secondary) !important; border-color: var(--border) !important;
+      color: var(--text-muted) !important;
+    }
+    .btn-ai-off:hover { background: var(--border-subtle) !important; border-color: var(--text-muted) !important; color: var(--text-secondary) !important; }
+
+    /* ─── AI disabled notice in instruction card ─────── */
+    .ai-off-notice {
+      display: none;
+      align-items: center; gap: 7px;
+      background: #fffbeb; border: 1px solid #fbd38d;
+      border-radius: var(--radius-sm);
+      padding: 7px 10px; margin-top: 8px;
+      font-size: 11px; font-weight: 500; color: #744210;
+    }
+    .ai-off-notice i { font-size: 13px; flex-shrink: 0; }
+    .ai-off-notice.visible { display: flex; }
+    @media (prefers-color-scheme: dark) {
+      .ai-off-notice { background: #2d2000; border-color: #7b4d00; color: #f6ad55; }
+    }
+
+    /* ─── Metric cards ───────────────────────────────── */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    @media (min-width: 480px) { .metrics-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (min-width: 900px) { .metrics-grid { grid-template-columns: repeat(5, 1fr); } }
+
+    .metric-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px 15px 12px;
+      box-shadow: var(--shadow-sm);
+      position: relative;
+      overflow: hidden;
+      transition: box-shadow 0.2s, transform 0.15s;
+    }
+    .metric-card:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
+    .metric-card::after {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0; height: 3px;
+      background: linear-gradient(90deg, var(--accent), #5b8ed4);
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    }
+    .metric-icon {
+      width: 28px; height: 28px;
+      background: var(--accent-light);
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 9px;
+    }
+    .metric-icon i { font-size: 15px; color: var(--accent); }
+    .metric-label {
+      font-size: 10px; font-weight: 600; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.07em; margin-bottom: 3px;
+    }
+    .metric-value {
+      font-size: 26px; font-weight: 700; color: var(--text-primary);
+      line-height: 1.1; letter-spacing: -0.5px;
+      transition: color 0.3s;
+    }
+    .metric-value.good   { color: var(--success); }
+    .metric-value.warn   { color: var(--warning); }
+    .metric-value.danger { color: var(--danger); }
+    .metric-unit { font-size: 10px; color: var(--text-muted); margin-top: 4px; }
+
+    /* ─── Main content grid ──────────────────────────── */
+    .content-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    @media (min-width: 860px)  { .content-grid { grid-template-columns: 1fr 270px; } }
+    @media (min-width: 1100px) { .content-grid { grid-template-columns: 1fr 296px; } }
+
+    /* ─── Road canvas card ───────────────────────────── */
+    .road-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      display: flex; flex-direction: column;
+    }
+    .road-card-header {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .section-label {
+      font-size: 10px; font-weight: 600; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.08em;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .section-label i { font-size: 13px; color: var(--accent); }
+    #roadCanvas {
+      width: 100%; height: auto; display: block;
+      aspect-ratio: 420 / 260;
+    }
+
+    /* ─── Side panel ─────────────────────────────────── */
+    .side-panel { display: flex; flex-direction: column; gap: 12px; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card-title {
+      font-size: 10px; font-weight: 600; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 0.08em;
+      margin-bottom: 10px;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .card-title i { font-size: 13px; color: var(--accent); }
+
+    /* State badge */
+    .state-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 20px;
+      font-size: 12px; font-weight: 600;
+      transition: background 0.3s, color 0.3s;
+    }
+    .state-badge::before {
+      content: ''; width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+    }
+    .state-optimal  { background: #f0fff4; color: #1a6b4a; border: 1px solid #b2f5d4; }
+    .state-optimal::before  { background: #38a169; }
+    .state-elevated { background: #fffbeb; color: #744210; border: 1px solid #fbd38d; }
+    .state-elevated::before { background: #d69e2e; }
+    .state-high     { background: #fff5ee; color: #652b19; border: 1px solid #fbd0b2; }
+    .state-high::before     { background: #e07037; }
+    .state-overloaded { background: #fff5f5; color: #742a2a; border: 1px solid #fca5a5; }
+    .state-overloaded::before { background: #e53e3e; }
+    @media (prefers-color-scheme: dark) {
+      .state-optimal    { background: #0d2e20; color: #9ae6b4; border-color: #1a6b4a; }
+      .state-elevated   { background: #2d2000; color: #f6ad55; border-color: #7b4d00; }
+      .state-high       { background: #2d1800; color: #fbb580; border-color: #7b3500; }
+      .state-overloaded { background: #2d0f0f; color: #fc8181; border-color: #742a2a; }
+    }
+
+    /* Load bar */
+    .load-bar-track {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px; height: 8px; overflow: hidden; margin: 10px 0 5px;
+    }
+    .load-bar-fill {
+      height: 100%; border-radius: 6px;
+      transition: width 0.5s cubic-bezier(0.4,0,0.2,1), background 0.5s;
+    }
+    .load-pct { font-size: 11px; color: var(--text-muted); font-weight: 500; }
+
+    /* Instruction box */
+    .instr-box {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px; font-size: 13px; font-weight: 500;
+      color: var(--text-primary); line-height: 1.5; min-height: 56px;
+      transition: border-color 0.3s;
+    }
+    .instr-mode { font-size: 10px; color: var(--text-muted); margin-top: 6px; font-weight: 500; }
+
+    /* Sensors */
+    .sensor-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .sensor-item {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+    .sensor-name { font-size: 10px; color: var(--text-muted); font-weight: 500; margin-bottom: 3px; }
+    .sensor-val  { font-size: 16px; font-weight: 600; color: var(--text-primary); }
+
+    /* ─── Charts ─────────────────────────────────────── */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    @media (min-width: 600px) { .charts-grid { grid-template-columns: 1fr 1fr; } }
+
+    .chart-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .chart-card-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+    .chart-card-sub   { font-size: 11px; color: var(--text-muted); margin-top: 2px; margin-bottom: 10px; }
+    .chart-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+    .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-secondary); }
+    .legend-dot  { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .legend-dash { width: 18px; height: 2.5px; border-radius: 2px; flex-shrink: 0; }
+    .chart-canvas-wrap { position: relative; height: 180px; }
+
+    /* ─── Log table ──────────────────────────────────── */
+    .log-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+    .log-card-header {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 8px;
+    }
+    .log-card-title {
+      font-size: 13px; font-weight: 600; color: var(--text-primary);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .log-card-title i { font-size: 16px; color: var(--accent); }
+    .scenario-badge {
+      font-size: 11px; font-weight: 500; padding: 3px 10px;
+      border-radius: 20px; background: var(--accent-light);
+      color: var(--accent); border: 1px solid rgba(50,102,173,0.2);
+      text-transform: capitalize;
+    }
+    .log-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .log-table { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 500px; }
+    .log-table th {
+      font-size: 10px; color: var(--text-muted); font-weight: 600;
+      text-align: left; padding: 8px 16px; white-space: nowrap;
+      background: var(--bg-secondary); border-bottom: 1px solid var(--border);
+      text-transform: uppercase; letter-spacing: 0.06em;
+    }
+    .log-table td {
+      padding: 8px 16px; border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-primary); vertical-align: middle;
+    }
+    .log-table tr:last-child td { border-bottom: none; }
+    .log-table tbody tr:hover td { background: var(--bg-secondary); }
+    .log-table .td-instr { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* ─── Footer ─────────────────────────────────────── */
+    .app-footer {
+      text-align: center; padding: 24px 16px;
+      font-size: 11px; color: var(--text-muted);
+      border-top: 1px solid var(--border-subtle); margin-top: 8px;
+    }
+
+    /* ─── Utility ────────────────────────────────────── */
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0;
+      margin: -1px; overflow: hidden; clip: rect(0,0,0,0);
+      white-space: nowrap; border: 0;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .metric-card { animation: fadeUp 0.35s ease both; }
+    .metric-card:nth-child(1) { animation-delay: 0.00s; }
+    .metric-card:nth-child(2) { animation-delay: 0.04s; }
+    .metric-card:nth-child(3) { animation-delay: 0.08s; }
+    .metric-card:nth-child(4) { animation-delay: 0.12s; }
+    .metric-card:nth-child(5) { animation-delay: 0.16s; }
+  </style>
+</head>
+<body>
+
+<h2 class="sr-only">AI-Driven Driving Support Simulation for Dyslexic Learners — interactive real-time dashboard</h2>
+
+<!-- ─── Header ──────────────────────────────────────────────── -->
+<header class="app-header">
+  <div class="header-logo">
+    <i class="ti ti-car"></i>
+  </div>
+  <div class="header-info">
+    <div class="header-title">AI Driving Support Simulation</div>
+    <div class="header-sub">University of Greater Manchester &mdash; Zainab Titilope ADEYEMO</div>
+  </div>
+  <div class="header-pill" id="headerPill">
+    <span class="status-dot" id="statusDot"></span>
+    <span id="statusText">Ready</span>
+  </div>
+</header>
+
+<!-- ─── Main ─────────────────────────────────────────────────── -->
+<main class="app-main">
+
+  <!-- Controls -->
+  <div class="controls-bar">
+    <span class="controls-label">Simulation Settings</span>
+    <div class="controls-right">
+      <select class="form-select" id="ptypeSelect" aria-label="Participant type">
+        <option value="dyslexic">Dyslexic learner</option>
+        <option value="neurotypical">Neurotypical learner</option>
+      </select>
+      <select class="form-select" id="scenarioSelect" aria-label="Driving scenario">
+        <option value="residential">Residential street</option>
+        <option value="dual">Dual carriageway</option>
+        <option value="motorway">Motorway junction</option>
+      </select>
+      <button class="btn btn-primary" id="startBtn" onclick="toggleSim()">
+        <i class="ti ti-player-play" aria-hidden="true"></i><span>Start</span>
+      </button>
+      <button class="btn btn-ai-on" id="aiToggleBtn" onclick="toggleAI()" title="Toggle AI support on/off">
+        <i class="ti ti-robot" aria-hidden="true"></i><span>With AI</span>
+      </button>
+      <button class="btn" onclick="resetSim()">
+        <i class="ti ti-refresh" aria-hidden="true"></i><span>Reset</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Metric cards -->
+  <div class="metrics-grid">
+    <div class="metric-card">
+      <div class="metric-icon"><i class="ti ti-brain"></i></div>
+      <div class="metric-label">Cognitive load</div>
+      <div class="metric-value" id="mLoad">0.00</div>
+      <div class="metric-unit">normalised [0&ndash;1]</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-icon"><i class="ti ti-eye"></i></div>
+      <div class="metric-label">Fixation duration</div>
+      <div class="metric-value" id="mFix">—</div>
+      <div class="metric-unit">milliseconds</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-icon"><i class="ti ti-road"></i></div>
+      <div class="metric-label">Lane deviation</div>
+      <div class="metric-value" id="mLane">—</div>
+      <div class="metric-unit">metres</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-icon"><i class="ti ti-bell-ringing"></i></div>
+      <div class="metric-label">Interventions</div>
+      <div class="metric-value" id="mInterv">0</div>
+      <div class="metric-unit">this session</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-icon"><i class="ti ti-clock-play"></i></div>
+      <div class="metric-label">Session time</div>
+      <div class="metric-value" id="mTime">0:00</div>
+      <div class="metric-unit">elapsed</div>
+    </div>
+  </div>
+
+  <!-- Road + side panel -->
+  <div class="content-grid">
+    <div class="road-card">
+      <div class="road-card-header">
+        <span class="section-label"><i class="ti ti-map-2"></i> Driving scene</span>
+        <span class="scenario-badge" id="scenarioLabel">Residential</span>
+      </div>
+      <canvas id="roadCanvas" width="420" height="260"
+        role="img" aria-label="Animated driving scene showing road, vehicle and AI overlay cues">
+        Driving simulation view
+      </canvas>
+    </div>
+
+    <div class="side-panel">
+      <!-- Cognitive state -->
+      <div class="card">
+        <div class="card-title"><i class="ti ti-activity"></i> Cognitive state</div>
+        <span class="state-badge state-optimal" id="stateBadge">Optimal</span>
+        <div class="load-bar-track">
+          <div class="load-bar-fill" id="loadBar" style="width:0%;background:#38a169"></div>
+        </div>
+        <div class="load-pct" id="loadPct">Load: 0%</div>
+      </div>
+
+      <!-- AI instruction -->
+      <div class="card">
+        <div class="card-title"><i class="ti ti-robot"></i> <span id="instrCardTitle">AI instruction</span></div>
+        <div class="instr-box" id="instrBox">Waiting to start&hellip;</div>
+        <div class="instr-mode" id="instrMode"></div>
+        <div class="ai-off-notice" id="aiOffNotice">
+          <i class="ti ti-robot-off"></i>
+          AI support disabled &mdash; standard instructions only, no adaptive mode switching
+        </div>
+      </div>
+
+      <!-- Live sensors -->
+      <div class="card">
+        <div class="card-title"><i class="ti ti-device-watch"></i> Live sensors</div>
+        <div class="sensor-grid">
+          <div class="sensor-item">
+            <div class="sensor-name">GSR (&mu;S)</div>
+            <div class="sensor-val" id="sGSR">—</div>
+          </div>
+          <div class="sensor-item">
+            <div class="sensor-name">Heart rate (bpm)</div>
+            <div class="sensor-val" id="sHR">—</div>
+          </div>
+          <div class="sensor-item">
+            <div class="sensor-name">Steering entropy</div>
+            <div class="sensor-val" id="sSE">—</div>
+          </div>
+          <div class="sensor-item">
+            <div class="sensor-name">Pupil diam. (mm)</div>
+            <div class="sensor-val" id="sPupil">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-card-title">Cognitive load over time</div>
+      <div class="chart-card-sub">Rolling 60-second window</div>
+      <div class="chart-legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#3266ad"></span>Load score</div>
+        <div class="legend-item"><span class="legend-dash" style="background:#e53e3e"></span>Overload threshold (0.80)</div>
+      </div>
+      <div class="chart-canvas-wrap">
+        <canvas id="loadChart" role="img" aria-label="Line chart of cognitive load over simulation time">Cognitive load timeline</canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title">Time in each cognitive state</div>
+      <div class="chart-card-sub">Proportion of current session</div>
+      <div class="chart-legend">
+        <div class="legend-item"><span class="legend-dot" style="background:#38a169"></span>Optimal</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#d69e2e"></span>Elevated</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#e07037"></span>High</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#e53e3e"></span>Overloaded</div>
+      </div>
+      <div class="chart-canvas-wrap">
+        <canvas id="stateChart" role="img" aria-label="Doughnut chart showing proportion of time in each cognitive state">State distribution</canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Intervention log -->
+  <div class="log-card">
+    <div class="log-card-header">
+      <div class="log-card-title">
+        <i class="ti ti-list-details"></i>
+        Intervention log
+        <span class="scenario-badge" id="scenarioLabelLog">Residential</span>
+      </div>
+    </div>
+    <div class="log-table-wrap">
+      <table class="log-table">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>State</th>
+            <th>Load</th>
+            <th>Mode</th>
+            <th>Instruction delivered</th>
+          </tr>
+        </thead>
+        <tbody id="logBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<footer class="app-footer">
+  AI-Driven Driving Support for Dyslexic Learners &nbsp;&bull;&nbsp;
+  University of Greater Manchester &nbsp;&bull;&nbsp;
+  Zainab Titilope ADEYEMO
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+const INSTRUCTIONS = [
+  {orig:'Turn left at the next junction onto Deansgate',simp:'Turn LEFT — next junction',sym:'← JUNCTION',hap:'LEFT pulse ×3 + audio',urg:2},
+  {orig:'In 200 metres, turn right onto Manchester Road',simp:'Turn RIGHT — 200 m',sym:'→ 200 m',hap:'RIGHT pulse ×2 + audio',urg:2},
+  {orig:'Continue straight at roundabout, take the 3rd exit',simp:'Roundabout — 3rd exit, STRAIGHT',sym:'O 3rd STRAIGHT',hap:'FORWARD 3× + ring tone',urg:3},
+  {orig:'Reduce speed — school zone, 20 mph limit ahead',simp:'SLOW DOWN — school zone',sym:'SCHOOL 20',hap:'BRAKE vibration + alert',urg:3},
+  {orig:'Check mirrors and signal before moving off',simp:'Mirrors → Signal → Move',sym:'MIRROR > SIGNAL > GO',hap:'CHECK sequence pulse',urg:1},
+  {orig:'Merge onto motorway — match speed of traffic',simp:'Motorway — match traffic speed',sym:'MOTORWAY MATCH SPEED',hap:'ACCELERATE gradual + merge tone',urg:3},
+];
+const SCENARIO_PARAMS = {
+  residential:{dyslexic:[260,4.4,5.2,80,1.9,0.24],neurotypical:[195,3.7,3.6,68,1.5,0.13]},
+  dual:        {dyslexic:[340,4.8,7.0,92,2.5,0.36],neurotypical:[225,3.9,4.6,76,1.8,0.19]},
+  motorway:    {dyslexic:[420,5.2,9.2,104,3.3,0.49],neurotypical:[265,4.1,5.8,85,2.2,0.25]},
+};
+const STATE_COLORS  = {optimal:'#38a169',elevated:'#d69e2e',high:'#e07037',overloaded:'#e53e3e'};
+const STATE_CLASSES = {optimal:'state-optimal',elevated:'state-elevated',high:'state-high',overloaded:'state-overloaded'};
+const STATE_LABELS  = {optimal:'Optimal',elevated:'Elevated',high:'High load',overloaded:'Overloaded'};
+const MODE_LABELS   = {standard:'Standard instruction (full text)',simplified:'Simplified (shortened sentence)',symbolic:'Symbolic (icon + keyword only)',haptic:'Haptic + spatial audio only'};
+
+let running=false,timer=null,tick=0,elapsed=0;
+let nInterv=0,loadHistory=[],stateHistory={optimal:0,elevated:0,high:0,overloaded:0};
+let loadSmooth=[],loadChart=null,stateChart=null,animFrameId=null;
+let roadOffset=0,carWobble=0,lastLoad=0,lastState='optimal',lastSensors=null;
+let aiEnabled=true;
+
+function rng(mu,sigma){
+  let u=0,v=0;
+  while(!u)u=Math.random();
+  while(!v)v=Math.random();
+  return mu+sigma*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
+}
+
+function getSensors(){
+  const sc=document.getElementById('scenarioSelect').value;
+  const pt=document.getElementById('ptypeSelect').value;
+  const [fix,pup,gsr,hr,se,lane]=SCENARIO_PARAMS[sc][pt];
+  return{
+    fix: Math.max(80,  rng(fix, fix*0.18)),
+    pup: Math.max(2.0, rng(pup, 0.4)),
+    gsr: Math.max(0.5, rng(gsr, gsr*0.18)),
+    hr:  Math.max(55,  rng(hr,  hr*0.06)),
+    se:  Math.max(0.5, rng(se,  0.38)),
+    lane:Math.max(0.0, rng(lane,lane*0.3)),
+  };
+}
+
+function computeLoad(s){
+  const fn=(v,lo,hi)=>Math.max(0,Math.min(1,(v-lo)/(hi-lo)));
+  return [
+    fn(s.fix,150,550)*0.25,
+    fn(s.pup,3.0,7.0)*0.20,
+    fn(s.gsr,2.0,12.0)*0.20,
+    fn(s.hr, 60, 130)*0.10,
+    fn(s.se, 1.0,4.0)*0.15,
+    fn(s.lane,0.05,0.70)*0.10,
+  ].reduce((a,b)=>a+b,0);
+}
+
+function smoothLoad(raw){
+  loadSmooth.push(raw);
+  if(loadSmooth.length>8)loadSmooth.shift();
+  return loadSmooth.reduce((a,b)=>a+b,0)/loadSmooth.length;
+}
+
+function getState(score){
+  if(score<0.35)return'optimal';
+  if(score<0.60)return'elevated';
+  if(score<0.80)return'high';
+  return'overloaded';
+}
+function getMode(state){ return{optimal:'standard',elevated:'simplified',high:'symbolic',overloaded:'haptic'}[state]; }
+function getInstrText(instr,mode){ return{standard:instr.orig,simplified:instr.simp,symbolic:instr.sym,haptic:instr.hap}[mode]; }
+
+function updateMetrics(s,score,state){
+  const loadEl=document.getElementById('mLoad');
+  loadEl.textContent=score.toFixed(2);
+  loadEl.className='metric-value'+(score>0.8?' danger':score>0.6?' warn':'');
+
+  document.getElementById('mFix').textContent=Math.round(s.fix);
+
+  const laneEl=document.getElementById('mLane');
+  laneEl.textContent=s.lane.toFixed(2);
+  laneEl.className='metric-value'+(s.lane>0.5?' danger':s.lane>0.35?' warn':' good');
+
+  document.getElementById('mInterv').textContent=nInterv;
+  const m=Math.floor(elapsed/60),sec=elapsed%60;
+  document.getElementById('mTime').textContent=m+':'+(sec<10?'0':'')+sec;
+
+  const badge=document.getElementById('stateBadge');
+  badge.textContent=STATE_LABELS[state];
+  badge.className='state-badge '+STATE_CLASSES[state];
+
+  const pct=Math.round(score*100);
+  document.getElementById('loadBar').style.width=pct+'%';
+  document.getElementById('loadBar').style.background=STATE_COLORS[state];
+  document.getElementById('loadPct').textContent='Load: '+pct+'%';
+
+  document.getElementById('sGSR').textContent=s.gsr.toFixed(1);
+  document.getElementById('sHR').textContent=Math.round(s.hr);
+  document.getElementById('sSE').textContent=s.se.toFixed(2);
+  document.getElementById('sPupil').textContent=s.pup.toFixed(1);
+}
+
+function updateInstruction(instr,mode,state){
+  const box=document.getElementById('instrBox');
+  box.textContent=getInstrText(instr,mode);
+  if(aiEnabled){
+    box.style.borderColor=(
+      state==='overloaded'?'#e53e3e':state==='high'?'#e07037':
+      state==='elevated'?'#d69e2e':'var(--border-subtle)');
+    document.getElementById('instrMode').textContent='Mode: '+MODE_LABELS[mode];
+  }else{
+    box.style.borderColor='var(--border-subtle)';
+    document.getElementById('instrMode').textContent='Mode: Standard (AI support off)';
+  }
+}
+
+function addLogRow(t,state,score,mode,instr){
+  const text=getInstrText(instr,mode);
+  const tbody=document.getElementById('logBody');
+  const m=Math.floor(t/60),s=t%60;
+  const tr=document.createElement('tr');
+  tr.innerHTML=`
+    <td>${m}:${s<10?'0':''}${s}</td>
+    <td><span class="state-badge ${STATE_CLASSES[state]}" style="font-size:11px;padding:3px 9px">${STATE_LABELS[state]}</span></td>
+    <td>${score.toFixed(2)}</td>
+    <td style="color:var(--text-muted);font-size:11px">${mode}</td>
+    <td class="td-instr" title="${text}">${text}</td>`;
+  tbody.insertBefore(tr,tbody.firstChild);
+  while(tbody.children.length>15)tbody.removeChild(tbody.lastChild);
+}
+
+function updateCharts(score,state){
+  loadHistory.push(score);
+  if(loadHistory.length>60)loadHistory.shift();
+  stateHistory[state]++;
+  if(loadChart){
+    loadChart.data.labels=loadHistory.map((_,i)=>i-loadHistory.length+1+'s');
+    loadChart.data.datasets[0].data=[...loadHistory];
+    loadChart.update('none');
+  }
+  if(stateChart){
+    const v=stateHistory;
+    stateChart.data.datasets[0].data=[v.optimal,v.elevated,v.high,v.overloaded];
+    stateChart.update('none');
+  }
+}
+
+function initCharts(){
+  if(loadChart){loadChart.destroy();loadChart=null;}
+  if(stateChart){stateChart.destroy();stateChart=null;}
+
+  const isDark=matchMedia('(prefers-color-scheme:dark)').matches;
+  const gridColor=isDark?'rgba(255,255,255,0.06)':'rgba(0,0,0,0.06)';
+  const tickColor=isDark?'#718096':'#a0aec0';
+
+  loadChart=new Chart(document.getElementById('loadChart'),{
+    type:'line',
+    data:{labels:[],datasets:[
+      {label:'Load',data:[],borderColor:'#3266ad',backgroundColor:'rgba(50,102,173,0.1)',
+       fill:true,tension:0.4,pointRadius:0,borderWidth:2},
+      {label:'Threshold',data:Array(60).fill(0.80),borderColor:'#e53e3e',
+       borderDash:[5,4],pointRadius:0,borderWidth:1.5,fill:false},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,
+      plugins:{legend:{display:false}},
+      scales:{y:{min:0,max:1,
+                  grid:{color:gridColor},
+                  ticks:{font:{size:10},color:tickColor,maxTicksLimit:5}},
+               x:{display:false}}},
+  });
+
+  stateChart=new Chart(document.getElementById('stateChart'),{
+    type:'doughnut',
+    data:{labels:['Optimal','Elevated','High','Overloaded'],
+          datasets:[{data:[1,0,0,0],
+                     backgroundColor:['#38a169','#d69e2e','#e07037','#e53e3e'],
+                     borderWidth:0,hoverOffset:6}]},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,
+      cutout:'65%',
+      plugins:{legend:{display:false}}},
+  });
+}
+
+function drawRoad(score,state,sensors){
+  const canvas=document.getElementById('roadCanvas');
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width,H=canvas.height;
+  const sc=document.getElementById('scenarioSelect').value;
+  const isDark=matchMedia('(prefers-color-scheme:dark)').matches;
+
+  ctx.clearRect(0,0,W,H);
+
+  // Sky gradient
+  const sky=ctx.createLinearGradient(0,0,0,H*0.42);
+  sky.addColorStop(0,isDark?'#0d1829':'#8ab4d4');
+  sky.addColorStop(1,isDark?'#1a2e50':'#c8ddf0');
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,H*0.42);
+
+  // Road
+  const roadTop=H*0.42;
+  const roadGrad=ctx.createLinearGradient(0,roadTop,0,H);
+  roadGrad.addColorStop(0,isDark?'#2a2a2a':'#606060');
+  roadGrad.addColorStop(1,isDark?'#1a1a1a':'#4a4a4a');
+  ctx.fillStyle=roadGrad; ctx.fillRect(0,roadTop,W,H-roadTop);
+
+  // Animated lane dashes
+  roadOffset=(roadOffset+2)%80;
+  ctx.strokeStyle=isDark?'rgba(255,255,220,0.55)':'rgba(255,255,220,0.88)';
+  ctx.setLineDash([40,40]); ctx.lineWidth=3;
+  ctx.lineDashOffset=-roadOffset;
+  ctx.beginPath(); ctx.moveTo(W/2,roadTop); ctx.lineTo(W/2,H); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Road edges
+  ctx.strokeStyle=isDark?'rgba(255,255,255,0.28)':'rgba(255,255,255,0.7)';
+  ctx.lineWidth=4;
+  ctx.beginPath(); ctx.moveTo(W*0.1,roadTop); ctx.lineTo(W*0.1,H); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(W*0.9,roadTop); ctx.lineTo(W*0.9,H); ctx.stroke();
+
+  // Scenery
+  if(sc==='residential'){
+    [40,90,310,360].forEach((x,i)=>{
+      const bH=50+i*15,bY=roadTop-bH;
+      ctx.fillStyle=isDark?'#2c3444':'#8b9db5'; ctx.fillRect(x,bY,55,bH);
+      ctx.fillStyle='#f5c043';
+      ctx.fillRect(x+12,bY+15,12,12); ctx.fillRect(x+31,bY+15,12,12);
+    });
+  }else if(sc==='dual'){
+    [20,380].forEach(x=>{
+      ctx.fillStyle=isDark?'#1c4d2a':'#4a7a3a';
+      ctx.fillRect(x,roadTop-30,W*0.12,30);
+    });
+    ctx.strokeStyle=isDark?'rgba(255,255,220,0.45)':'rgba(255,255,220,0.75)';
+    ctx.setLineDash([30,30]); ctx.lineWidth=2;
+    ctx.lineDashOffset=-roadOffset;
+    ctx.beginPath(); ctx.moveTo(W*0.3,roadTop); ctx.lineTo(W*0.3,H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(W*0.7,roadTop); ctx.lineTo(W*0.7,H); ctx.stroke();
+    ctx.setLineDash([]);
+  }else{
+    ctx.fillStyle=isDark?'#1a3a2a':'#3a7a4a';
+    ctx.fillRect(0,roadTop-20,W,20);
+    [0,80,160,240,320,400].forEach(x=>{
+      ctx.fillStyle=isDark?'#2a5a3a':'#5a8a5a';
+      ctx.fillRect(x,roadTop-20,40,20);
+    });
+  }
+
+  // Car wobble
+  carWobble=state==='high'?Math.sin(Date.now()/120)*3:
+            state==='overloaded'?Math.sin(Date.now()/80)*6:
+            Math.sin(Date.now()/300)*0.8;
+  const carX=W/2-22+carWobble*(sensors?sensors.lane*8:0);
+  const carYpos=H*0.72;
+
+  // Shadow
+  ctx.fillStyle='rgba(0,0,0,0.2)';
+  ctx.beginPath(); ctx.ellipse(carX+22,carYpos+44,28,8,0,0,Math.PI*2); ctx.fill();
+
+  // Car body
+  ctx.fillStyle=isDark?'#5599ff':'#3366cc';
+  ctx.beginPath(); ctx.roundRect(carX,carYpos-8,44,52,6); ctx.fill();
+
+  // Roof
+  ctx.fillStyle=isDark?'#3377dd':'#2255aa';
+  ctx.beginPath(); ctx.roundRect(carX+6,carYpos-20,32,24,4); ctx.fill();
+
+  // Windows
+  ctx.fillStyle='rgba(180,220,255,0.82)';
+  ctx.fillRect(carX+8,carYpos-17,12,12);
+  ctx.fillRect(carX+24,carYpos-17,12,12);
+
+  // Wheels
+  ctx.fillStyle='#1a1a1a';
+  [[carX-4,carYpos+2],[carX+40,carYpos+2],[carX-4,carYpos+30],[carX+40,carYpos+30]].forEach(([wx,wy])=>{
+    ctx.beginPath(); ctx.arc(wx,wy,6,0,Math.PI*2); ctx.fill();
+  });
+
+  // Headlights
+  ctx.fillStyle='rgba(255,255,200,0.9)';
+  ctx.fillRect(carX+4,carYpos-10,8,5);
+  ctx.fillRect(carX+32,carYpos-10,8,5);
+
+  // AI overlay
+  if(sensors && aiEnabled){
+    const col=STATE_COLORS[state];
+    ctx.strokeStyle=col; ctx.lineWidth=2;
+    ctx.globalAlpha=0.45+0.3*Math.sin(Date.now()/400);
+    ctx.beginPath(); ctx.ellipse(carX+22,carYpos+20,38,34,0,0,Math.PI*2); ctx.stroke();
+    ctx.globalAlpha=1;
+
+    const modeLabel={optimal:'Standard',elevated:'Simplified',high:'Symbolic',overloaded:'Haptic'}[state];
+    ctx.fillStyle=col;
+    ctx.beginPath(); ctx.roundRect(carX-12,carYpos-64,86,22,4); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='bold 11px Inter,sans-serif';
+    ctx.textAlign='center'; ctx.fillText('AI: '+modeLabel,carX+31,carYpos-48); ctx.textAlign='left';
+
+    if(state==='high'||state==='overloaded'){
+      ctx.fillStyle=col;
+      ctx.beginPath(); ctx.roundRect(W*0.64,roadTop+10,98,32,4); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.font='bold 10px Inter,sans-serif';
+      ctx.textAlign='center';
+      ctx.fillText(state==='overloaded'?'HAPTIC ALERT':'SYMBOL MODE',W*0.64+49,roadTop+29);
+      ctx.textAlign='left';
+    }
+  }
+
+  // Road sign
+  ctx.fillStyle=isDark?'#888':'#555'; ctx.fillRect(W*0.08,roadTop-65,6,60);
+  ctx.fillStyle='#1D7836';
+  ctx.beginPath(); ctx.roundRect(W*0.05,roadTop-80,72,22,3); ctx.fill();
+  ctx.fillStyle='#fff'; ctx.font='bold 10px Inter,sans-serif';
+  ctx.textAlign='center';
+  ctx.fillText({residential:'BOLTON →',dual:'M61 ↑',motorway:'JCT 6 →'}[sc],W*0.08+33,roadTop-65);
+  ctx.textAlign='left';
+}
+
+function simStep(){
+  tick++; elapsed++;
+  const sensors=getSensors();
+  const rawLoad=computeLoad(sensors);
+  const score=smoothLoad(rawLoad);
+  const state=getState(score);
+  const instr=INSTRUCTIONS[tick%INSTRUCTIONS.length];
+  const mode=aiEnabled ? getMode(state) : 'standard';
+
+  if(aiEnabled && (state==='high'||state==='overloaded'))nInterv++;
+
+  updateMetrics(sensors,score,state);
+  updateInstruction(instr,mode,state);
+  updateCharts(score,state);
+  if((tick-1)%3===0)addLogRow(elapsed,state,score,mode,instr);
+
+  const scVal=document.getElementById('scenarioSelect').value;
+  const label=scVal.charAt(0).toUpperCase()+scVal.slice(1);
+  document.getElementById('scenarioLabel').textContent=label;
+  document.getElementById('scenarioLabelLog').textContent=label;
+
+  lastLoad=score; lastState=state; lastSensors=sensors;
+}
+
+function animLoop(){
+  drawRoad(lastLoad,lastState,lastSensors);
+  animFrameId=requestAnimationFrame(animLoop);
+}
+
+function toggleSim(){
+  if(running){
+    clearInterval(timer); cancelAnimationFrame(animFrameId);
+    running=false;
+    document.getElementById('startBtn').className='btn btn-primary';
+    document.getElementById('startBtn').innerHTML='<i class="ti ti-player-play" aria-hidden="true"></i><span>Resume</span>';
+    document.getElementById('statusDot').classList.remove('active');
+    document.getElementById('statusText').textContent='Paused';
+  }else{
+    if(!loadChart)initCharts();
+    running=true;
+    document.getElementById('startBtn').className='btn btn-danger';
+    document.getElementById('startBtn').innerHTML='<i class="ti ti-player-pause" aria-hidden="true"></i><span>Pause</span>';
+    document.getElementById('statusDot').classList.add('active');
+    document.getElementById('statusText').textContent='Running';
+    timer=setInterval(simStep,1000);
+    animLoop();
+  }
+}
+
+function toggleAI(){
+  aiEnabled=!aiEnabled;
+  const btn=document.getElementById('aiToggleBtn');
+  const notice=document.getElementById('aiOffNotice');
+  const cardTitle=document.getElementById('instrCardTitle');
+  if(aiEnabled){
+    btn.className='btn btn-ai-on';
+    btn.innerHTML='<i class="ti ti-robot" aria-hidden="true"></i><span>With AI</span>';
+    notice.classList.remove('visible');
+    cardTitle.textContent='AI instruction';
+  }else{
+    btn.className='btn btn-ai-off';
+    btn.innerHTML='<i class="ti ti-robot-off" aria-hidden="true"></i><span>Without AI</span>';
+    notice.classList.add('visible');
+    cardTitle.textContent='Instruction';
+    // reset intervention count — AI is now off
+    nInterv=0;
+    document.getElementById('mInterv').textContent='0';
+  }
+}
+
+function resetSim(){
+  if(timer)clearInterval(timer);
+  if(animFrameId)cancelAnimationFrame(animFrameId);
+  running=false; tick=0; elapsed=0; nInterv=0;
+  loadHistory=[]; loadSmooth=[]; stateHistory={optimal:0,elevated:0,high:0,overloaded:0};
+  lastLoad=0; lastState='optimal'; lastSensors=null;
+
+  document.getElementById('startBtn').className='btn btn-primary';
+  document.getElementById('startBtn').innerHTML='<i class="ti ti-player-play" aria-hidden="true"></i><span>Start</span>';
+  document.getElementById('statusDot').classList.remove('active');
+  document.getElementById('statusText').textContent='Ready';
+  // restore AI toggle to on
+  aiEnabled=true;
+  document.getElementById('aiToggleBtn').className='btn btn-ai-on';
+  document.getElementById('aiToggleBtn').innerHTML='<i class="ti ti-robot" aria-hidden="true"></i><span>With AI</span>';
+  document.getElementById('aiOffNotice').classList.remove('visible');
+  document.getElementById('instrCardTitle').textContent='AI instruction';
+  document.getElementById('instrBox').textContent='Waiting to start…';
+  document.getElementById('instrMode').textContent='';
+  document.getElementById('stateBadge').textContent='Optimal';
+  document.getElementById('stateBadge').className='state-badge state-optimal';
+  document.getElementById('loadBar').style.width='0%';
+  document.getElementById('loadBar').style.background='#38a169';
+  document.getElementById('loadPct').textContent='Load: 0%';
+  document.getElementById('logBody').innerHTML='';
+  ['mLoad','mFix','mLane'].forEach(id=>document.getElementById(id).textContent='—');
+  document.getElementById('mLoad').textContent='0.00';
+  document.getElementById('mInterv').textContent='0';
+  document.getElementById('mTime').textContent='0:00';
+  ['sGSR','sHR','sSE','sPupil'].forEach(id=>document.getElementById(id).textContent='—');
+  initCharts();
+  const canvas=document.getElementById('roadCanvas');
+  canvas.getContext('2d').clearRect(0,0,canvas.width,canvas.height);
+  drawRoad(0,'optimal',null);
+}
+
+document.getElementById('scenarioSelect').addEventListener('change',()=>{
+  const v=document.getElementById('scenarioSelect').value;
+  const label=v.charAt(0).toUpperCase()+v.slice(1);
+  document.getElementById('scenarioLabel').textContent=label;
+  document.getElementById('scenarioLabelLog').textContent=label;
+  if(!running){loadSmooth=[];lastLoad=0;lastState='optimal';}
+});
+document.getElementById('ptypeSelect').addEventListener('change',()=>{loadSmooth=[];});
+window.addEventListener('load',()=>{initCharts();drawRoad(0,'optimal',null);});
+</script>
+</body>
+</html>
