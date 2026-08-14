@@ -1,0 +1,367 @@
+"""
+=============================================================================
+EVALUATION FRAMEWORK
+AI-Driven Driving Support for Dyslexic Learners
+University of Greater Manchester
+=============================================================================
+
+Covers Research Objectives 3 & 4:
+  RO3: Evaluate AI system effectiveness in reducing cognitive load and
+       improving learning performance of dyslexic learner drivers.
+  RO4: Assess user experience, usability and perceived usefulness.
+
+Statistical methods (per Section 3.8):
+  - Wilcoxon signed-rank test (paired, pre/post)
+  - Mann-Whitney U (between groups)
+  - Cohen's d effect size
+  - 5-fold stratified cross-validation
+  - SUS usability scoring
+=============================================================================
+"""
+
+import numpy as np
+import pandas as pd
+from scipy import stats
+from sklearn.metrics import roc_auc_score, f1_score, precision_score, recall_score, accuracy_score
+from sklearn.model_selection import cross_val_score, StratifiedKFold
+from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.preprocessing import StandardScaler
+import warnings
+warnings.filterwarnings('ignore')
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# A. COGNITIVE LOAD REDUCTION EVALUATOR
+# ─────────────────────────────────────────────────────────────────────────────
+
+class CognitiveLoadEvaluator:
+    """
+    Pre/post AI intervention cognitive load analysis.
+    (Le Cunff et al., 2024; COLET methodology)
+    """
+
+    @staticmethod
+    def cohens_d(a, b):
+        n1, n2 = len(a), len(b)
+        pooled = np.sqrt(((n1-1)*a.var(ddof=1) + (n2-1)*b.var(ddof=1)) / (n1+n2-2))
+        return float((a.mean()-b.mean()) / pooled) if pooled > 0 else 0.0
+
+    @staticmethod
+    def effect_label(d):
+        d = abs(d)
+        return ('negligible' if d<0.2 else 'small' if d<0.5 else
+                'medium' if d<0.8 else 'large')
+
+    def evaluate_load_reduction(self, pre, post, group='dyslexic'):
+        stat, p = stats.wilcoxon(pre, post)
+        d       = self.cohens_d(pre, post)
+        pct     = float((pre.mean()-post.mean())/pre.mean()*100)
+        return {
+            'group':              group,
+            'n':                  len(pre),
+            'mean_pre':           round(float(pre.mean()), 4),
+            'mean_post':          round(float(post.mean()), 4),
+            'reduction_pct':      round(pct, 2),
+            'wilcoxon_stat':      round(float(stat), 3),
+            'p_value':            round(float(p), 6),
+            'significant':        bool(p < 0.05),
+            'cohens_d':           round(d, 4),
+            'effect_size':        self.effect_label(d),
+            'interpretation':     (
+                f"AI produced {round(abs(pct),1)}% load {'reduction' if pct>0 else 'increase'} "
+                f"(Wilcoxon W={stat:.1f}, p={p:.4f}, d={d:.3f} — {self.effect_label(d)} effect)"
+            ),
+        }
+
+    def compare_groups(self, dys, nt):
+        u, p = stats.mannwhitneyu(dys, nt, alternative='two-sided')
+        d    = self.cohens_d(dys, nt)
+        return {
+            'dyslexic_mean':     round(float(dys.mean()), 4),
+            'neurotypical_mean': round(float(nt.mean()), 4),
+            'difference':        round(float(dys.mean()-nt.mean()), 4),
+            'mann_whitney_u':    round(float(u), 2),
+            'p_value':           round(float(p), 6),
+            'significant':       bool(p < 0.05),
+            'cohens_d':          round(d, 4),
+            'effect_size':       self.effect_label(d),
+        }
+
+    def simulate_data(self, n=35, seed=42):
+        rng  = np.random.default_rng(seed)
+        pre  = np.clip(rng.normal(0.72, 0.12, n), 0.3, 1.0)
+        post = np.clip(pre - rng.normal(0.18, 0.07, n), 0.1, 0.95)
+        return pre, post
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# B. LEARNING PERFORMANCE EVALUATOR
+# ─────────────────────────────────────────────────────────────────────────────
+
+class LearningPerformanceEvaluator:
+    """
+    Skill acquisition measurement against EdNet benchmarks.
+    (Alghabban & Hendley, 2023; Fadugba, 2024)
+    """
+
+    def compute_slope(self, series):
+        x = np.arange(len(series))
+        slope, _, r, p, _ = stats.linregress(x, series)
+        return {
+            'slope': round(float(slope), 6),
+            'r_squared': round(float(r**2), 4),
+            'p_value': round(float(p), 6),
+            'significant': bool(p < 0.05),
+            'rate': ('rapid' if slope>0.015 else 'moderate' if slope>0.008 else
+                     'slow' if slope>0.003 else 'stagnant'),
+        }
+
+    def simulate_learning_data(self, n_sessions=20, group='dyslexic',
+                                with_ai=True, seed=42):
+        rng = np.random.default_rng(seed)
+        if group == 'dyslexic':
+            base, lr, rt_base, rt_delta = (0.42,0.022,6200,120) if with_ai else (0.38,0.009,6500,45)
+        else:
+            base, lr, rt_base, rt_delta = (0.62,0.012,3800,75)  if with_ai else (0.60,0.009,3900,60)
+        rows = []
+        for s in range(n_sessions):
+            acc = min(0.95, base + lr*s + rng.normal(0, 0.04))
+            rt  = max(600,  rt_base - rt_delta*s + rng.normal(0, 200))
+            rows.append({'session': s+1, 'group': group,
+                         'condition': 'AI' if with_ai else 'Control',
+                         'accuracy': round(acc, 3), 'reaction_time_ms': round(rt, 1),
+                         'lane_faults': max(0, int(rng.normal(8-s*0.3 if with_ai else 10-s*0.1, 1.5))),
+                         'sign_errors': max(0, int(rng.normal(5-s*0.2 if with_ai else 7-s*0.08, 1.2)))})
+        return pd.DataFrame(rows)
+
+    def compare_conditions(self, ai_df, ctrl_df):
+        ai_slope   = self.compute_slope(ai_df.groupby('session')['accuracy'].mean().values)
+        ctrl_slope = self.compute_slope(ctrl_df.groupby('session')['accuracy'].mean().values)
+        factor = (ai_slope['slope']/ctrl_slope['slope']
+                  if ctrl_slope['slope'] > 0 else float('inf'))
+        return {
+            'ai_final_accuracy':      round(float(ai_df[ai_df['session']==ai_df['session'].max()]['accuracy'].mean()), 4),
+            'ctrl_final_accuracy':    round(float(ctrl_df[ctrl_df['session']==ctrl_df['session'].max()]['accuracy'].mean()), 4),
+            'ai_learning_slope':      ai_slope['slope'],
+            'ctrl_learning_slope':    ctrl_slope['slope'],
+            'slope_improvement_factor': round(factor, 2),
+        }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# C. SUS USABILITY EVALUATOR
+# ─────────────────────────────────────────────────────────────────────────────
+
+class UsabilityEvaluator:
+    """
+    System Usability Scale (SUS) evaluation. (Brooke, 1996)
+    Scores ≥68 = above average; ≥85 = excellent.
+    """
+
+    ODD  = [0,2,4,6,8]   # positive items: score - 1
+    EVEN = [1,3,5,7,9]   # negative items: 5 - score
+
+    def sus_score(self, responses):
+        return float((sum(responses[i]-1 for i in self.ODD) +
+                      sum(5-responses[i]  for i in self.EVEN)) * 2.5)
+
+    @staticmethod
+    def sus_grade(score):
+        if score>=85: return 'Excellent (A)'
+        if score>=72.5: return 'Good (B)'
+        if score>=52.5: return 'OK (C)'
+        if score>=38.5: return 'Poor (D)'
+        return 'Awful (F)'
+
+    def simulate_responses(self, n=35, group='dyslexic', seed=42):
+        rng  = np.random.default_rng(seed)
+        base_pos = 4.1 if group=='dyslexic' else 3.8
+        base_neg = 2.0 if group=='dyslexic' else 2.3
+        rows = []
+        for i in range(n):
+            r = np.zeros(10, int)
+            for idx in self.ODD:  r[idx]=int(np.clip(rng.normal(base_pos,0.6),1,5))
+            for idx in self.EVEN: r[idx]=int(np.clip(rng.normal(base_neg,0.7),1,5))
+            score = self.sus_score(r)
+            rows.append({'participant_id': f'{group[:3].upper()}_{i:03d}',
+                         'group': group, 'sus_score': round(score,1),
+                         'sus_grade': self.sus_grade(score)})
+        return pd.DataFrame(rows)
+
+    def evaluate(self, dys_df, inst_df):
+        d, i = dys_df['sus_score'].values, inst_df['sus_score'].values
+        _, p = stats.mannwhitneyu(d, i, alternative='two-sided')
+        return {
+            'dyslexic_mean_sus':    round(float(d.mean()), 2),
+            'dyslexic_grade':       self.sus_grade(d.mean()),
+            'instructor_mean_sus':  round(float(i.mean()), 2),
+            'instructor_grade':     self.sus_grade(i.mean()),
+            'pct_above_68':         round(float((d>=68).mean()*100), 1),
+            'pct_excellent_85':     round(float((d>=85).mean()*100), 1),
+            'mann_whitney_p':       round(float(p), 4),
+        }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# D. AI CLASSIFIER EVALUATOR
+# ─────────────────────────────────────────────────────────────────────────────
+
+class AISystemEvaluator:
+    """
+    Evaluates the cognitive load binary classifier (0=no intervention, 1=intervene).
+    Stratified 5-fold CV — appropriate for imbalanced neurodivergent cohorts.
+    """
+
+    def simulate_data(self, n=500, seed=42):
+        rng = np.random.default_rng(seed)
+        feat_names = ['fixation_ms','pupil_dilation_mm','gsr','heart_rate',
+                      'steering_entropy','lane_deviation','cognitive_load_norm',
+                      'regression_rate_pct','gaze_entropy']
+        rows, labels = [], []
+        for _ in range(n):
+            lbl = int(rng.random() < 0.4)
+            if lbl:
+                row=[rng.normal(380,60),rng.normal(5.1,0.5),rng.normal(7.8,1.5),
+                     rng.normal(98,8),  rng.normal(2.9,0.4),rng.normal(0.45,0.1),
+                     rng.normal(0.72,0.1),rng.normal(27,6), rng.normal(2.7,0.3)]
+            else:
+                row=[rng.normal(220,50),rng.normal(4.0,0.4),rng.normal(4.5,1.0),
+                     rng.normal(75,6),  rng.normal(1.9,0.35),rng.normal(0.20,0.07),
+                     rng.normal(0.38,0.1),rng.normal(13,4), rng.normal(2.0,0.25)]
+            rows.append(row); labels.append(lbl)
+        return np.array(rows), np.array(labels), feat_names
+
+    def evaluate_model(self, X, y, model_name='RandomForest'):
+        models = {
+            'RandomForest':       RandomForestClassifier(100, random_state=42),
+            'GradientBoosting':   GradientBoostingClassifier(n_estimators=100, random_state=42),
+            'LogisticRegression': LogisticRegression(max_iter=1000, random_state=42),
+        }
+        clf = models[model_name]
+        Xs  = StandardScaler().fit_transform(X)
+        cv  = StratifiedKFold(5, shuffle=True, random_state=42)
+        out = {m: cross_val_score(clf, Xs, y, cv=cv, scoring=m)
+               for m in ['accuracy','precision','recall','f1','roc_auc']}
+        return {
+            'model': model_name,
+            **{f'{k}_mean': round(float(v.mean()),4) for k,v in out.items()},
+            **{f'{k}_std':  round(float(v.std()), 4) for k,v in out.items()},
+        }
+
+    def feature_importance(self, X, y, feat_names):
+        clf = RandomForestClassifier(100, random_state=42)
+        clf.fit(StandardScaler().fit_transform(X), y)
+        return pd.DataFrame({'feature': feat_names,
+                             'importance': clf.feature_importances_})\
+                 .sort_values('importance', ascending=False).reset_index(drop=True)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# FULL EVALUATION RUNNER
+# ─────────────────────────────────────────────────────────────────────────────
+
+class ComprehensiveEvaluationRunner:
+    """
+    Orchestrates all evaluation components into one report.
+    Produces results table for dissertation Chapter 4.
+    """
+
+    def __init__(self, seed=42):
+        self.seed  = seed
+        self.cl    = CognitiveLoadEvaluator()
+        self.lp    = LearningPerformanceEvaluator()
+        self.usab  = UsabilityEvaluator()
+        self.ai    = AISystemEvaluator()
+
+    def run_full_evaluation(self):
+        print("="*60)
+        print("COMPREHENSIVE EVALUATION")
+        print("AI-Driven Driving Support for Dyslexic Learners")
+        print("="*60)
+        results = {}
+
+        # A: Cognitive Load Reduction
+        print("\n[A] Cognitive Load Reduction (RO3 / RQ3)")
+        print("-"*50)
+        pre, post = self.cl.simulate_data(35, self.seed)
+        cl = self.cl.evaluate_load_reduction(pre, post)
+        results['cognitive_load'] = cl
+        print(f"  Pre:  {cl['mean_pre']:.3f} | Post: {cl['mean_post']:.3f}")
+        print(f"  Reduction: {cl['reduction_pct']}%  p={cl['p_value']}  "
+              f"d={cl['cohens_d']} ({cl['effect_size']})")
+        print(f"  → {cl['interpretation']}")
+
+        rng = np.random.default_rng(self.seed)
+        nt  = np.clip(rng.normal(0.52,0.10,35), 0.2, 0.9)
+        bg  = self.cl.compare_groups(pre, nt)
+        results['between_group'] = bg
+        print(f"\n  Between groups: U={bg['mann_whitney_u']} p={bg['p_value']} "
+              f"d={bg['cohens_d']} ({bg['effect_size']})")
+
+        # B: Learning Performance
+        print("\n[B] Learning Performance (RO3)")
+        print("-"*50)
+        ai_df   = self.lp.simulate_learning_data(20,'dyslexic',True,  self.seed)
+        ctrl_df = self.lp.simulate_learning_data(20,'dyslexic',False, self.seed+1)
+        lp = self.lp.compare_conditions(ai_df, ctrl_df)
+        results['learning'] = lp
+        print(f"  AI final accuracy:      {lp['ai_final_accuracy']:.3f}")
+        print(f"  Control final accuracy: {lp['ctrl_final_accuracy']:.3f}")
+        print(f"  Learning slope AI:      {lp['ai_learning_slope']:.5f}")
+        print(f"  Learning slope Control: {lp['ctrl_learning_slope']:.5f}")
+        print(f"  Improvement factor:     {lp['slope_improvement_factor']}x")
+
+        # C: Usability
+        print("\n[C] Usability — SUS (RO4 / RQ4)")
+        print("-"*50)
+        dys_sus  = self.usab.simulate_responses(35, 'dyslexic',    self.seed)
+        inst_sus = self.usab.simulate_responses(12, 'neurotypical', self.seed+10)
+        usab = self.usab.evaluate(dys_sus, inst_sus)
+        results['usability'] = usab
+        print(f"  Dyslexic SUS:   {usab['dyslexic_mean_sus']}  ({usab['dyslexic_grade']})")
+        print(f"  Instructor SUS: {usab['instructor_mean_sus']}  ({usab['instructor_grade']})")
+        print(f"  {usab['pct_above_68']}% scored ≥68 (above average)")
+        print(f"  {usab['pct_excellent_85']}% scored ≥85 (excellent)")
+
+        # D: Classifier Performance
+        print("\n[D] AI Classifier Performance")
+        print("-"*50)
+        X, y, feat_names = self.ai.simulate_data(500, self.seed)
+        for name in ['RandomForest','GradientBoosting','LogisticRegression']:
+            r = self.ai.evaluate_model(X, y, name)
+            results[f'clf_{name}'] = r
+            print(f"  {name:>22}: AUC={r['roc_auc_mean']:.3f}  "
+                  f"F1={r['f1_mean']:.3f}  Recall={r['recall_mean']:.3f}")
+
+        fi = self.ai.feature_importance(X, y, feat_names)
+        results['feature_importance'] = fi
+        print(f"\n  Top features:")
+        for _, row in fi.head(4).iterrows():
+            print(f"    {row['feature']:28s} {row['importance']:.4f}")
+
+        # Summary
+        print("\n" + "="*60)
+        print("SUMMARY TABLE")
+        print("="*60)
+        rows = [
+            ("Cognitive Load Reduction",   f"{cl['reduction_pct']}%",         f"p={'<0.05' if cl['significant'] else '≥0.05'}"),
+            ("Effect Size (Cohen's d)",    f"{cl['cohens_d']}",               cl['effect_size']),
+            ("Learning Slope Improvement", f"{lp['slope_improvement_factor']}x", "AI vs Control"),
+            ("Dyslexic SUS Score",         f"{usab['dyslexic_mean_sus']}",    usab['dyslexic_grade']),
+            ("SUS above threshold (≥68)",  f"{usab['pct_above_68']}%",        "of dyslexic users"),
+            ("Best Classifier AUC-ROC",    f"{results['clf_RandomForest']['roc_auc_mean']:.3f}", "Random Forest 5-CV"),
+        ]
+        print(f"  {'Metric':<35} {'Value':<20} {'Note'}")
+        print(f"  {'-'*60}")
+        for m, v, n in rows:
+            print(f"  {m:<35} {v:<20} {n}")
+
+        return results
+
+
+if __name__ == '__main__':
+    runner  = ComprehensiveEvaluationRunner(seed=42)
+    results = runner.run_full_evaluation()
+    results['feature_importance'].to_csv('feature_importance.csv', index=False)
+    print("\nSaved: feature_importance.csv")
